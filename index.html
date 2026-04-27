@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer">
+<meta name="theme-color" content="#0a0c10">
+<link rel="manifest" href="manifest.json">
+<title>Timer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@200;400;700&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --panel: #0f1318;
+    --border: #1e2530;
+    --accent: #00e5ff;
+    --accent2: #ff4081;
+    --warn: #ffab00;
+    --green: #69ff47;
+    --text: #c8d8e8;
+    --dim: #445566;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Exo 2', sans-serif;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 32px 48px;
+    position: relative;
+  }
+
+  h1 {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  /* Clock face */
+  .clock-wrap {
+    position: relative;
+    width: 280px;
+    height: 280px;
+  }
+
+  .clock-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .track {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 6;
+  }
+
+  .progress-bg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 754;
+    stroke-dashoffset: 754;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.3s;
+    filter: drop-shadow(0 0 6px var(--accent));
+  }
+
+  .warn-arc {
+    fill: none;
+    stroke: var(--warn);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 754;
+    stroke-dashoffset: 754;
+    opacity: 0;
+    filter: drop-shadow(0 0 6px var(--warn));
+  }
+
+  .tick-marks { }
+
+  .clock-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .time-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 64px;
+    font-weight: 400;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,229,255,0.5);
+    line-height: 1;
+    letter-spacing: -2px;
+    transition: color 0.3s;
+  }
+
+  .time-display.warn { color: var(--warn); text-shadow: 0 0 20px rgba(255,171,0,0.6); }
+  .time-display.done { color: var(--green); text-shadow: 0 0 20px rgba(105,255,71,0.6); }
+
+  .status-label {
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    text-shadow: 0 0 10px rgba(0,229,255,0.5);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .round-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 5px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    text-shadow: 0 0 10px rgba(255,64,129,0.5);
+    margin-top: -20px;
+  }
+  .signals {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .signal-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 1px solid var(--dim);
+    transition: all 0.1s;
+    position: relative;
+  }
+
+  .signal-dot.active {
+    background: var(--warn);
+    border-color: var(--warn);
+    box-shadow: 0 0 12px var(--warn);
+    animation: pulse-dot 0.3s ease-out;
+  }
+
+  .signal-dot.long-signal {
+    background: var(--green);
+    border-color: var(--green);
+    box-shadow: 0 0 16px var(--green);
+    width: 14px;
+    height: 14px;
+  }
+
+  @keyframes pulse-dot {
+    0% { transform: scale(1.8); }
+    100% { transform: scale(1); }
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 16px;
+  }
+
+  .btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 3px;
+    padding: 14px 32px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  }
+
+  .btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover::before { opacity: 0.1; }
+  .btn:active::before { opacity: 0.2; }
+
+  .btn:hover {
+    box-shadow: 0 0 16px rgba(0,229,255,0.3);
+    text-shadow: 0 0 8px var(--accent);
+  }
+
+  .btn.reset {
+    border-color: var(--dim);
+    color: var(--dim);
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  }
+
+  .btn.reset:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    box-shadow: 0 0 16px rgba(255,64,129,0.3);
+    text-shadow: 0 0 8px var(--accent2);
+  }
+
+  /* Timeline bar */
+  .timeline {
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .timeline-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    position: relative;
+    overflow: visible;
+  }
+
+  .timeline-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--warn));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s linear;
+  }
+
+  .timeline-markers {
+    position: relative;
+    height: 20px;
+  }
+
+  .marker {
+    position: absolute;
+    transform: translateX(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--dim);
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .marker::before {
+    content: '';
+    width: 1px;
+    height: 6px;
+    background: var(--dim);
+  }
+
+  .marker.at-25 { left: calc(25/30 * 100%); color: var(--warn); }
+  .marker.at-25::before { background: var(--warn); }
+  .marker.at-30 { left: 100%; color: var(--green); }
+  .marker.at-30::before { background: var(--green); }
+
+  /* Flash overlay */
+  .flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.05s;
+  }
+
+  .flash.short { background: radial-gradient(ellipse at center, rgba(255,171,0,0.15), transparent 70%); }
+  .flash.long  { background: radial-gradient(ellipse at center, rgba(105,255,71,0.2), transparent 70%); }
+  .flash.show  { opacity: 1; }
+  /* Settings panel */
+  .settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 280px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+  }
+
+  .gear-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .gear-icon {
+    font-size: 18px;
+    color: var(--accent);
+    animation: spin 6s linear infinite;
+    display: inline-block;
+    line-height: 1;
+  }
+
+  .warn-gear { color: var(--warn); animation-direction: reverse; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .gear-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    flex: 1;
+  }
+
+  .gear-pickers {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .gear-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .gear-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 10px;
+    cursor: pointer;
+    padding: 2px 6px;
+    line-height: 1;
+    opacity: 0.7;
+    transition: opacity 0.15s;
+  }
+  .gear-btn:hover { opacity: 1; }
+  .gear-btn.warn { color: var(--warn); }
+
+  .gear-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px;
+    color: var(--accent);
+    text-shadow: 0 0 8px rgba(0,229,255,0.4);
+    min-width: 36px;
+    text-align: center;
+    line-height: 1;
+  }
+  .gear-val.warn-val { color: var(--warn); text-shadow: 0 0 8px rgba(255,171,0,0.4); }
+
+  .gear-unit {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 8px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+
+  .gear-sep {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px;
+    color: var(--dim);
+    margin-top: -10px;
+  }
+
+  .apply-btn {
+    align-self: flex-end;
+    padding: 8px 20px;
+    font-size: 11px;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="flash short" id="flashShort"></div>
+<div class="flash long"  id="flashLong"></div>
+
+<div class="container">
+  <h1>Interval Timer</h1>
+
+  <div class="clock-wrap">
+    <svg class="clock-svg" viewBox="0 0 280 280">
+      <!-- Tick marks -->
+      <g id="ticks"></g>
+      <circle class="track" cx="140" cy="140" r="120"/>
+      <circle class="warn-arc" cx="140" cy="140" r="120" id="warnArc"/>
+      <circle class="progress-bg" cx="140" cy="140" r="120" id="progressArc"/>
+    </svg>
+    <div class="clock-center">
+      <div class="time-display" id="timeDisplay">00</div>
+      <div class="status-label" id="statusLabel">gereed</div>
+    </div>
+  </div>
+
+  <!-- Round indicator -->
+  <div class="round-label" id="roundLabel">RONDE 1</div>
+
+  <!-- Signal indicators -->
+  <div class="signals" id="signals">
+    <div class="signal-dot" id="dot0" title="10s"></div>
+    <div class="signal-dot" id="dot1" title="11s"></div>
+    <div class="signal-dot" id="dot2" title="12s"></div>
+    <div class="signal-dot" id="dot3" title="13s"></div>
+    <div class="signal-dot" id="dot4" title="14s"></div>
+    <div class="signal-dot long-signal" id="dot5" title="15s" style="background:var(--border);border-color:var(--dim);box-shadow:none;width:10px;height:10px;"></div>
+  </div>
+
+  <div class="timeline">
+    <div class="timeline-bar">
+      <div class="timeline-fill" id="timelineFill"></div>
+    </div>
+    <div class="timeline-markers">
+      <div class="marker at-25" id="markerWarn">10s</div>
+      <div class="marker at-30" id="markerTotal">15s</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="startBtn" onclick="startTimer()">START</button>
+    <button class="btn reset" id="resetBtn" onclick="resetTimer()">RESET</button>
+  </div>
+
+  <!-- Settings panel -->
+  <div class="settings-panel">
+
+    <!-- Rondelengte: minuten + seconden tandwielen -->
+    <div class="gear-group">
+      <div class="gear-icon">⚙</div>
+      <span class="gear-label">Rondelengte</span>
+      <div class="gear-pickers">
+        <div class="gear-picker">
+          <button class="gear-btn" onclick="adjustPicker('min', 1)">▲</button>
+          <div class="gear-val" id="pickMin">0</div>
+          <div class="gear-unit">min</div>
+          <button class="gear-btn" onclick="adjustPicker('min', -1)">▼</button>
+        </div>
+        <div class="gear-sep">:</div>
+        <div class="gear-picker">
+          <button class="gear-btn" onclick="adjustPicker('sec', 5)">▲</button>
+          <div class="gear-val" id="pickSec">15</div>
+          <div class="gear-unit">sec</div>
+          <button class="gear-btn" onclick="adjustPicker('sec', -5)">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waarschuwing: 5 t/m 10 seconden tandwiel -->
+    <div class="gear-group">
+      <div class="gear-icon warn-gear">⚙</div>
+      <span class="gear-label">Waarschuwing</span>
+      <div class="gear-pickers">
+        <div class="gear-picker">
+          <button class="gear-btn warn" onclick="adjustPicker('warn', 1)">▲</button>
+          <div class="gear-val warn-val" id="pickWarn">5</div>
+          <div class="gear-unit">sec</div>
+          <button class="gear-btn warn" onclick="adjustPicker('warn', -1)">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn apply-btn" onclick="applySettings()">TOEPASSEN</button>
+  </div>
+</div>
+
+<script>
+let TOTAL = 15;
+let WARN_START = 10;
+const CIRCUMFERENCE = 2 * Math.PI * 120;
+
+const progressArc = document.getElementById('progressArc');
+const warnArc     = document.getElementById('warnArc');
+const timeDisplay = document.getElementById('timeDisplay');
+const statusLabel = document.getElementById('statusLabel');
+const timelineFill= document.getElementById('timelineFill');
+const startBtn    = document.getElementById('startBtn');
+const flashShort  = document.getElementById('flashShort');
+const flashLong   = document.getElementById('flashLong');
+
+let audioCtx = null, timerInterval = null;
+let elapsed = 0, running = false, lastSecond = -1;
+let signalsFired = new Set(), roundCount = 1;
+
+// ── Audio ──────────────────────────────────────────────
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function unlockAudio() {
+  const ctx = getAudioCtx();
+  const buf = ctx.createBuffer(1, 1, 22050);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination); src.start(0);
+  ctx.resume();
+}
+function beep(freq, dur, type = 'sine', gain = 0.4) {
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.connect(g); g.connect(ctx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime);
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.01);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + dur);
+  osc.start(ctx.currentTime); osc.stop(ctx.currentTime + dur + 0.05);
+}
+function shortBeep() { beep(880, 0.12, 'square', 0.3); beep(1100, 0.08, 'sine', 0.2); }
+function longBeep()  { beep(523, 0.8,  'sine',   0.5); beep(659,  0.6,  'sine', 0.3); }
+
+// ── Visuals ────────────────────────────────────────────
+function flash(el) {
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 120);
+}
+
+function buildDots() {
+  const wrap = document.getElementById('signals');
+  wrap.innerHTML = '';
+  const warnDur = TOTAL - WARN_START;
+  for (let i = 0; i < warnDur; i++) {
+    const d = document.createElement('div');
+    d.className = 'signal-dot'; d.id = 'dot' + i;
+    wrap.appendChild(d);
+  }
+  const ld = document.createElement('div');
+  ld.className = 'signal-dot'; ld.id = 'dot' + warnDur;
+  ld.style.cssText = 'background:var(--border);border-color:var(--dim);box-shadow:none;';
+  wrap.appendChild(ld);
+}
+
+function resetDots() {
+  const warnDur = TOTAL - WARN_START;
+  for (let i = 0; i <= warnDur; i++) {
+    const d = document.getElementById('dot' + i);
+    if (!d) continue;
+    d.classList.remove('active', 'long-signal');
+    d.style.cssText = '';
+  }
+  const ld = document.getElementById('dot' + warnDur);
+  if (ld) ld.style.cssText = 'background:var(--border);border-color:var(--dim);box-shadow:none;';
+}
+
+function activateDot(index, isLong) {
+  const d = document.getElementById('dot' + index);
+  if (!d) return;
+  d.classList.add('active');
+  if (isLong) d.classList.add('long-signal');
+}
+
+function drawTicks() {
+  const svg = document.getElementById('ticks');
+  svg.innerHTML = '';
+  for (let i = 0; i < TOTAL; i++) {
+    const angle = (i / TOTAL) * 2 * Math.PI - Math.PI / 2;
+    const isWarn = i >= WARN_START;
+    const r1 = 108, r2 = isWarn ? 102 : 104;
+    const x1 = 140 + r1 * Math.cos(angle), y1 = 140 + r1 * Math.sin(angle);
+    const x2 = 140 + r2 * Math.cos(angle), y2 = 140 + r2 * Math.sin(angle);
+    const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
+    ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+    ln.setAttribute('stroke', isWarn ? 'rgba(255,171,0,0.4)' : 'rgba(0,229,255,0.15)');
+    ln.setAttribute('stroke-width', '2');
+    svg.appendChild(ln);
+  }
+}
+
+function updateMarkers() {
+  document.getElementById('markerWarn').textContent  = WARN_START + 's';
+  document.getElementById('markerTotal').textContent = TOTAL + 's';
+}
+
+function updateDisplay(t) {
+  progressArc.style.strokeDashoffset = CIRCUMFERENCE * (1 - t / TOTAL);
+  if (t >= WARN_START) {
+    warnArc.style.opacity = 1;
+    warnArc.style.strokeDashoffset = CIRCUMFERENCE - (CIRCUMFERENCE * ((t - WARN_START) / TOTAL));
+  }
+  timelineFill.style.width = (t / TOTAL * 100) + '%';
+  timeDisplay.textContent = String(Math.floor(t)).padStart(2, '0');
+  if (t < WARN_START) {
+    timeDisplay.className = 'time-display';
+    statusLabel.textContent = 'lopend';
+    progressArc.style.stroke = 'var(--accent)';
+  } else {
+    timeDisplay.className = 'time-display warn';
+    statusLabel.textContent = 'signaal';
+    progressArc.style.stroke = 'var(--warn)';
+  }
+}
+
+function updateRoundLabel() {
+  document.getElementById('roundLabel').textContent = 'RONDE ' + roundCount;
+}
+
+// ── Settings ───────────────────────────────────────────
+let pickMin = 0, pickSec = 15, pickWarn = 5;
+
+function adjustPicker(type, delta) {
+  if (type === 'min') {
+    pickMin = Math.max(0, Math.min(9, pickMin + delta));
+    document.getElementById('pickMin').textContent = pickMin;
+  } else if (type === 'sec') {
+    pickSec = Math.max(0, Math.min(55, pickSec + delta));
+    pickSec = Math.round(pickSec / 5) * 5;
+    document.getElementById('pickSec').textContent = String(pickSec).padStart(2, '0');
+  } else if (type === 'warn') {
+    pickWarn = Math.max(5, Math.min(10, pickWarn + delta));
+    document.getElementById('pickWarn').textContent = pickWarn;
+  }
+  // Live preview: update timer display immediately if not running
+  if (!running) liveApply();
+}
+
+function liveApply() {
+  const totalSecs = pickMin * 60 + pickSec;
+  if (totalSecs < 10) return;
+  if (pickWarn >= totalSecs) return;
+  TOTAL = totalSecs;
+  WARN_START = TOTAL - pickWarn;
+  updateMarkers();
+  buildDots();
+  drawTicks();
+  resetTimer();
+}
+
+function applySettings() {
+  if (!running) liveApply();
+}
+
+// ── Timer ──────────────────────────────────────────────
+function startTimer() {
+  if (running) return;
+  unlockAudio();
+  running = true;
+  startBtn.textContent = 'LOOPT';
+  startBtn.style.opacity = '0.5';
+  startBtn.style.cursor = 'default';
+
+  let roundStart = performance.now();
+
+  timerInterval = setInterval(() => {
+    const now = performance.now();
+    elapsed = (now - roundStart) / 1000;
+
+    if (elapsed >= TOTAL) {
+      longBeep();
+      flash(flashLong);
+      activateDot(TOTAL - WARN_START, true);
+      roundCount++;
+      updateRoundLabel();
+      statusLabel.textContent = 'lopend';
+      signalsFired.clear();
+      lastSecond = -1;
+      resetDots();
+      roundStart = now;
+      elapsed = 0;
+      warnArc.style.opacity = 0;
+      progressArc.style.stroke = 'var(--accent)';
+      return;
+    }
+
+    updateDisplay(elapsed);
+
+    const sec = Math.floor(elapsed);
+    if (sec >= WARN_START && sec < TOTAL && sec !== lastSecond) {
+      lastSecond = sec;
+      const dotIndex = sec - WARN_START;
+      if (!signalsFired.has(sec)) {
+        signalsFired.add(sec);
+        shortBeep();
+        flash(flashShort);
+        activateDot(dotIndex, false);
+      }
+    }
+  }, 50);
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  running = false; elapsed = 0; lastSecond = -1; roundCount = 1;
+  signalsFired.clear();
+  progressArc.style.strokeDashoffset = CIRCUMFERENCE;
+  progressArc.style.stroke = 'var(--accent)';
+  warnArc.style.opacity = 0;
+  timeDisplay.textContent = '00';
+  timeDisplay.className = 'time-display';
+  statusLabel.textContent = 'gereed';
+  timelineFill.style.width = '0%';
+  startBtn.textContent = 'START';
+  startBtn.style.opacity = '';
+  startBtn.style.cursor = '';
+  updateRoundLabel();
+  resetDots();
+}
+
+// ── Init ───────────────────────────────────────────────
+buildDots();
+drawTicks();
+updateMarkers();
+
+// ── Service Worker ─────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
